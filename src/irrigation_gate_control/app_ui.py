@@ -19,7 +19,7 @@ class IrrigationGateControlUI(ui.UI, display_name=_APP_DISPLAY_NAME):
     # Estimated position (no sensor) — integrated from movement time vs the
     # configured open/close durations. Always visible.
     percent_open = ui.NumericVariable(
-        "Gate Position (ESTIMATED)",
+        "Gate % Open (ESTIMATED)",
         value=IrrigationGateControlTags.percent_open,
         units="%",
         precision=0,

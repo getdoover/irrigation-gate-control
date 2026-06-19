@@ -143,10 +143,10 @@
             "type": "uiApplication",
             "name": "$config.app().APP_KEY",
             "children": {
-                "gate_position_estimated": {
-                    "name": "gate_position_estimated",
+                "gate__open_estimated": {
+                    "name": "gate__open_estimated",
                     "type": "uiVariable",
-                    "displayString": "Gate Position (ESTIMATED)",
+                    "displayString": "Gate % Open (ESTIMATED)",
                     "showActivity": true,
                     "form": "radialGauge",
                     "position": 1,
