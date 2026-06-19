@@ -2,19 +2,71 @@ from pathlib import Path
 
 from pydoover import ui
 
+from .app_tags import IrrigationGateControlTags
 
-class IrrigationGateControlUI(ui.UI):
+
+# Tag-backed resolvers for fields that change at runtime. The UI schema is
+# published once at setup, so we bind these to tags and update the tags each
+# cycle (see application.py) rather than mutating the elements directly.
+_APP_DISPLAY_NAME = '$tag.app().app_display_name:string:"Irrigation Gate Control"'
+_HIDE_OPEN = "$tag.app().hide_open_button:boolean:false"
+_HIDE_CLOSE = "$tag.app().hide_close_button:boolean:false"
+_HIDE_CANCEL = "$tag.app().hide_cancel_button:boolean:true"
+_HIDE_TIME = "$tag.app().hide_time_remaining:boolean:true"
+
+
+class IrrigationGateControlUI(ui.UI, display_name=_APP_DISPLAY_NAME):
+    # Estimated position (no sensor) — integrated from movement time vs the
+    # configured open/close durations. Always visible.
+    percent_open = ui.NumericVariable(
+        "Gate Position (ESTIMATED)",
+        value=IrrigationGateControlTags.percent_open,
+        units="%",
+        precision=0,
+        form=ui.Widget.radial,
+        # Ranges define the gauge's 0-100 arc (closed -> open).
+        ranges=[
+            ui.Range("Closed", 0, 5, ui.Colour.grey),
+            ui.Range(None, 5, 95, ui.Colour.blue),
+            ui.Range("Open", 95, 100, ui.Colour.green),
+        ],
+        icon="dharmachakra",
+        position=1,
+    )
+    # Above the buttons; only visible while the gate is actually moving.
+    time_remaining = ui.NumericVariable(
+        "Time Remaining",
+        value=IrrigationGateControlTags.time_remaining,
+        units="s",
+        precision=0,
+        icon="clock",
+        position=2,
+        hidden=_HIDE_TIME,
+    )
     open_now = ui.Button(
         "Open Now",
-        position=1,
+        name="open_now",
+        position=3,
         colour=ui.Colour.green,
         requires_confirm=True,
+        hidden=_HIDE_OPEN,
     )
     close_now = ui.Button(
         "Close Now",
-        position=2,
+        name="close_now",
+        position=4,
         colour=ui.Colour.green,
         requires_confirm=True,
+        hidden=_HIDE_CLOSE,
+    )
+    # Shown only while the gate is being operated; lets the user abort.
+    cancel = ui.Button(
+        "Cancel",
+        name="cancel",
+        position=5,
+        colour=ui.Colour.red,
+        requires_confirm=False,
+        hidden=_HIDE_CANCEL,
     )
 
 

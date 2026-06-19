@@ -134,7 +134,7 @@
         "run_command": null,
         "lambda_arn": null,
         "ui_schema": {
-            "displayString": "$config.app().APP_DISPLAY_NAME",
+            "displayString": "$tag.app().app_display_name:string:\"Irrigation Gate Control\"",
             "hidden": "$config.app().hidden:boolean:false:boolean:false",
             "position": "$config.app().dv_app_position:number:100",
             "icon": null,
@@ -143,12 +143,61 @@
             "type": "uiApplication",
             "name": "$config.app().APP_KEY",
             "children": {
+                "gate_position_estimated": {
+                    "name": "gate_position_estimated",
+                    "type": "uiVariable",
+                    "displayString": "Gate Position (ESTIMATED)",
+                    "showActivity": true,
+                    "form": "radialGauge",
+                    "position": 1,
+                    "hidden": false,
+                    "units": "%",
+                    "icon": "dharmachakra",
+                    "varType": "float",
+                    "currentValue": "$tag.app().percent_open:number:0",
+                    "decPrecision": 0,
+                    "ranges": [
+                        {
+                            "min": 0,
+                            "max": 5,
+                            "colour": "grey",
+                            "show_on_graph": true,
+                            "label": "Closed"
+                        },
+                        {
+                            "min": 5,
+                            "max": 95,
+                            "colour": "blue",
+                            "show_on_graph": true
+                        },
+                        {
+                            "min": 95,
+                            "max": 100,
+                            "colour": "green",
+                            "show_on_graph": true,
+                            "label": "Open"
+                        }
+                    ]
+                },
+                "time_remaining": {
+                    "name": "time_remaining",
+                    "type": "uiVariable",
+                    "displayString": "Time Remaining",
+                    "showActivity": true,
+                    "position": 2,
+                    "hidden": "$tag.app().hide_time_remaining:boolean:true",
+                    "units": "s",
+                    "icon": "clock",
+                    "varType": "float",
+                    "currentValue": "$tag.app().time_remaining:number:null",
+                    "decPrecision": 0
+                },
                 "open_now": {
                     "name": "open_now",
                     "type": "uiButton",
                     "displayString": "Open Now",
-                    "position": 1,
-                    "hidden": false,
+                    "position": 3,
+                    "hidden": "$tag.app().hide_open_button:boolean:false",
                     "colour": "green",
                     "currentValue": "$cmds.app().open_now",
                     "requiresConfirm": true
@@ -157,11 +206,21 @@
                     "name": "close_now",
                     "type": "uiButton",
                     "displayString": "Close Now",
-                    "position": 2,
-                    "hidden": false,
+                    "position": 4,
+                    "hidden": "$tag.app().hide_close_button:boolean:false",
                     "colour": "green",
                     "currentValue": "$cmds.app().close_now",
                     "requiresConfirm": true
+                },
+                "cancel": {
+                    "name": "cancel",
+                    "type": "uiButton",
+                    "displayString": "Cancel",
+                    "position": 5,
+                    "hidden": "$tag.app().hide_cancel_button:boolean:true",
+                    "colour": "red",
+                    "currentValue": "$cmds.app().cancel",
+                    "requiresConfirm": false
                 }
             }
         }

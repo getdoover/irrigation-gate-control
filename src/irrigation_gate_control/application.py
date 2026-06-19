@@ -1,4 +1,5 @@
 import logging
+import time
 
 from pydoover import ui
 from pydoover.docker import Application
@@ -15,6 +16,26 @@ def get_remote_key(remote):
     return remote.lower().replace(" ", "_")
 
 
+# Human-readable label for each state, shown in the app display string.
+STATE_LABELS = {
+    "off": "Idle",
+    "prep_opening": "Preparing to open",
+    "opening": "Opening",
+    "prep_closing": "Preparing to close",
+    "closing": "Closing",
+    "finished_movement": "Movement complete",
+    "error": "Error",
+}
+# States where the gate is being operated: open/close buttons hidden, cancel shown.
+OPERATING_STATES = {"prep_opening", "opening", "prep_closing", "closing"}
+# States where the gate is actively moving on a timer (time remaining is shown).
+MOVING_STATES = {"opening", "closing"}
+
+
+def _clamp_percent(value: float) -> float:
+    return max(0.0, min(100.0, value))
+
+
 class IrrigationGateControlApplication(Application):
     config: IrrigationGateControlConfig  # not necessary, but helps your IDE provide autocomplete!
     tags: IrrigationGateControlTags
@@ -26,6 +47,18 @@ class IrrigationGateControlApplication(Application):
 
     async def setup(self):
         self.state = IrrigationGateControlState(self)
+
+        # Tracks the active timed movement so we can report time remaining and
+        # integrate the estimated gate position.
+        self._movement_phase = None
+        self._movement_end = None
+        self._move_start_time = None
+        self._move_start_percent = 0.0
+
+        # Seed the position estimate from the persisted tag so it survives
+        # restarts; fall back to fully closed if we've never moved.
+        seeded = self.tags.percent_open.value
+        self.percent_open = float(seeded) if seeded is not None else 0.0
 
         self.open_direction = self.config.open_direction.value.lower()
         self.close_direction = (
@@ -43,6 +76,8 @@ class IrrigationGateControlApplication(Application):
         log.info(f"State is: {s}")
         await self.tags.gate_state.set(s)
 
+        self._track_movement(s)
+
         if s in ("off", "finished_movement", "error"):
             await self.set_remote_request("off")
 
@@ -51,6 +86,76 @@ class IrrigationGateControlApplication(Application):
 
         elif s in ("prep_closing", "closing"):
             await self.set_remote_request(self.close_direction)
+
+        await self.update_ui(s)
+
+    def _track_movement(self, s: str):
+        """Stamp the movement anchors on entry, clear them otherwise.
+
+        The anchor (start time + position at start) lets us re-derive both the
+        time remaining and the estimated position from scratch each loop,
+        instead of accumulating per-loop float drift.
+        """
+        durations = {
+            "opening": self.config.open_timeout.value,
+            "closing": self.config.close_timeout.value,
+        }
+        if s in durations:
+            # Only (re)stamp on entry so the countdown doesn't reset each loop.
+            if self._movement_phase != s:
+                self._movement_phase = s
+                self._move_start_time = time.monotonic()
+                self._move_start_percent = self.percent_open
+                self._movement_end = self._move_start_time + durations[s]
+        else:
+            self._movement_phase = None
+            self._movement_end = None
+
+    def _estimate_percent_open(self, s: str) -> float:
+        """Re-derive the estimated position from elapsed movement time.
+
+        Opening adds, closing subtracts, both in proportion to the configured
+        full-travel time. Clamped to 0-100, which self-calibrates at the limits
+        (a full open run hits 100, a full close run hits 0). Outside a movement
+        the last estimate is held.
+        """
+        if s == "opening" and self._move_start_time is not None:
+            travel = self.config.open_timeout.value or 0
+            if travel <= 0:
+                return 100.0
+            elapsed = time.monotonic() - self._move_start_time
+            return _clamp_percent(self._move_start_percent + elapsed / travel * 100)
+        if s == "closing" and self._move_start_time is not None:
+            travel = self.config.close_timeout.value or 0
+            if travel <= 0:
+                return 0.0
+            elapsed = time.monotonic() - self._move_start_time
+            return _clamp_percent(self._move_start_percent - elapsed / travel * 100)
+        return self.percent_open
+
+    async def update_ui(self, s: str):
+        """Push state-dependent display string, visibility and time remaining."""
+        label = STATE_LABELS.get(s, s)
+        base = self.app_display_name or "Irrigation Gate"
+        await self.tags.app_display_name.set(f"{base} - {label}")
+
+        # Update the estimated position from the latest movement progress.
+        self.percent_open = self._estimate_percent_open(s)
+        await self.tags.percent_open.set(round(self.percent_open, 1))
+
+        operating = s in OPERATING_STATES
+        moving = s in MOVING_STATES
+
+        await self.tags.hide_open_button.set(operating)
+        await self.tags.hide_close_button.set(operating)
+        await self.tags.hide_cancel_button.set(not operating)
+        await self.tags.hide_time_remaining.set(not moving)
+
+        if moving and self._movement_end is not None:
+            remaining = max(0, round(self._movement_end - time.monotonic()))
+            await self.tags.time_remaining.set(remaining)
+        else:
+            await self.tags.time_remaining.set(None)
 
     async def set_remote_request(self, value: str):
         await self.set_tag(
@@ -70,6 +175,12 @@ class IrrigationGateControlApplication(Application):
     async def on_close_now(self, ctx, value):
         log.info("Close Now command received")
         await self.state.request_close()
+        await self.process_state()
+
+    @ui.handler("cancel")
+    async def on_cancel(self, ctx, value):
+        log.info("Cancel command received")
+        await self.state.stop()
         await self.process_state()
 
     def remote_state(self):
