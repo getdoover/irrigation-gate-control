@@ -53,10 +53,27 @@ class IrrigationGateControlUI(ui.UI, display_name=_APP_DISPLAY_NAME):
         position=2,
         hidden=_HIDE_TIME,
     )
+    # Move the gate to a set % then stop. Hidden while operating, like the
+    # open/close buttons. Its value is coerced to the gate's estimated % open
+    # each loop (application.py), so it always shows where the gate is.
+    target_percent = ui.Slider(
+        "Move To",
+        name="target_percent",
+        min_val=0,
+        max_val=100,
+        step_size=1,
+        dual_slider=False,
+        inverted=False,
+        units="%",
+        requires_confirm=True,
+        icon="sliders",
+        position=3,
+        hidden=_HIDE_OPEN,
+    )
     open_now = ui.Button(
         "Open Now",
         name="open_now",
-        position=3,
+        position=4,
         colour=ui.Colour.green,
         requires_confirm=True,
         hidden=_HIDE_OPEN,
@@ -64,25 +81,10 @@ class IrrigationGateControlUI(ui.UI, display_name=_APP_DISPLAY_NAME):
     close_now = ui.Button(
         "Close Now",
         name="close_now",
-        position=4,
+        position=5,
         colour=ui.Colour.green,
         requires_confirm=True,
         hidden=_HIDE_CLOSE,
-    )
-    # Move the gate to a set % then stop. Hidden while operating, like the
-    # open/close buttons.
-    target_percent = ui.Slider(
-        "Move To %",
-        name="target_percent",
-        min_val=0,
-        max_val=100,
-        step_size=1,
-        dual_slider=False,
-        inverted=False,
-        requires_confirm=True,
-        icon="sliders",
-        position=5,
-        hidden=_HIDE_OPEN,
     )
     # Shown only while the gate is being operated; lets the user abort.
     cancel = ui.Button(

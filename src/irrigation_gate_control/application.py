@@ -175,6 +175,7 @@ class IrrigationGateControlApplication(Application):
         # Update the estimated position from the latest movement progress.
         self.percent_open = self._estimate_percent_open(s)
         await self.tags.percent_open.set(round(self.percent_open, 1))
+        await self._coerce_slider()
 
         operating = s in OPERATING_STATES
         moving = s in MOVING_STATES
@@ -193,6 +194,22 @@ class IrrigationGateControlApplication(Application):
                 await self.tags.finishes_at.set(finishes_at)
         else:
             await self.tags.finishes_at.set(None)
+
+    async def _coerce_slider(self):
+        """Keep the Move To slider showing the gate's estimated position.
+
+        Written to the ui_cmds aggregate only (no activity log entry), and only
+        when the whole-number % differs from what the slider holds, so it
+        doesn't write every loop.
+        """
+        slider = self.ui.target_percent
+        desired = round(self.percent_open)
+        try:
+            current = slider.value
+        except KeyError:
+            current = None
+        if current != desired:
+            await slider.set(desired, log_update=False)
 
     async def set_remote_request(self, value: str):
         await self.set_tag(
@@ -214,7 +231,9 @@ class IrrigationGateControlApplication(Application):
         await self.state.request_close()
         await self.process_state()
 
-    @ui.handler("target_percent")
+    # auto_update off: the slider's stored value is the gate position, set by
+    # _coerce_slider, not the requested target.
+    @ui.handler("target_percent", auto_update=False)
     async def on_target_percent(self, ctx, value):
         try:
             target = _clamp_percent(float(value))
