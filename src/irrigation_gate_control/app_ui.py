@@ -59,11 +59,26 @@ class IrrigationGateControlUI(ui.UI, display_name=_APP_DISPLAY_NAME):
         requires_confirm=True,
         hidden=_HIDE_CLOSE,
     )
+    # Move the gate to a set % then stop. Hidden while operating, like the
+    # open/close buttons.
+    target_percent = ui.Slider(
+        "Move To %",
+        name="target_percent",
+        min_val=0,
+        max_val=100,
+        step_size=1,
+        dual_slider=False,
+        inverted=False,
+        requires_confirm=True,
+        icon="sliders",
+        position=5,
+        hidden=_HIDE_OPEN,
+    )
     # Shown only while the gate is being operated; lets the user abort.
     cancel = ui.Button(
         "Cancel",
         name="cancel",
-        position=5,
+        position=6,
         colour=ui.Colour.red,
         requires_confirm=False,
         hidden=_HIDE_CANCEL,

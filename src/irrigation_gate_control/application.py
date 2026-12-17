@@ -55,6 +55,11 @@ class IrrigationGateControlApplication(Application):
         self._move_start_time = None
         self._move_start_percent = 0.0
 
+        # Target position (0-100) from the "Move To %" slider. While set, the
+        # movement stops once the estimate reaches it instead of running the
+        # full open/close time. None means a full open/close.
+        self.target_percent = None
+
         # Seed the position estimate from the persisted tag so it survives
         # restarts; fall back to fully closed if we've never moved.
         seeded = self.tags.percent_open.value
@@ -77,6 +82,16 @@ class IrrigationGateControlApplication(Application):
         await self.tags.gate_state.set(s)
 
         self._track_movement(s)
+
+        if self._target_reached(s):
+            log.info(f"Target {self.target_percent}% reached, stopping gate")
+            await self.state.finish_movement()
+            s = await self.state.spin_state()
+            await self.tags.gate_state.set(s)
+            self._track_movement(s)
+
+        if s not in OPERATING_STATES:
+            self.target_percent = None
 
         if s in ("off", "finished_movement", "error"):
             await self.set_remote_request("off")
@@ -110,6 +125,14 @@ class IrrigationGateControlApplication(Application):
         else:
             self._movement_phase = None
             self._movement_end = None
+
+    def _target_reached(self, s: str) -> bool:
+        if self.target_percent is None or s not in MOVING_STATES:
+            return False
+        estimate = self._estimate_percent_open(s)
+        if s == "opening":
+            return estimate >= self.target_percent
+        return estimate <= self.target_percent
 
     def _estimate_percent_open(self, s: str) -> float:
         """Re-derive the estimated position from elapsed movement time.
@@ -177,9 +200,41 @@ class IrrigationGateControlApplication(Application):
         await self.state.request_close()
         await self.process_state()
 
+    @ui.handler("target_percent")
+    async def on_target_percent(self, ctx, value):
+        try:
+            target = _clamp_percent(float(value))
+        except (TypeError, ValueError):
+            log.warning(f"Ignoring invalid target percent: {value!r}")
+            return
+        log.info(f"Move To {target}% command received (currently {self.percent_open:.1f}%)")
+        if self.state.state not in ("off", "error"):
+            log.info("Gate is already operating; ignoring target")
+            return
+
+        # 0 and 100 run a full close/open so the estimate re-calibrates at the
+        # limit; anything in between stops part way.
+        if target >= 100:
+            self.target_percent = None
+            await self.state.request_open()
+        elif target <= 0:
+            self.target_percent = None
+            await self.state.request_close()
+        elif abs(target - self.percent_open) < 1:
+            log.info("Already at target; nothing to do")
+            return
+        elif target > self.percent_open:
+            self.target_percent = target
+            await self.state.request_open()
+        else:
+            self.target_percent = target
+            await self.state.request_close()
+        await self.process_state()
+
     @ui.handler("cancel")
     async def on_cancel(self, ctx, value):
         log.info("Cancel command received")
+        self.target_percent = None
         await self.state.stop()
         await self.process_state()
 

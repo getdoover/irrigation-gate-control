@@ -212,11 +212,26 @@
                     "currentValue": "$cmds.app().close_now",
                     "requiresConfirm": true
                 },
+                "target_percent": {
+                    "name": "target_percent",
+                    "type": "uiSlider",
+                    "displayString": "Move To %",
+                    "position": 5,
+                    "hidden": "$tag.app().hide_open_button:boolean:false",
+                    "icon": "sliders",
+                    "currentValue": "$cmds.app().target_percent",
+                    "requiresConfirm": true,
+                    "min": 0,
+                    "max": 100,
+                    "stepSize": 1,
+                    "dualSlider": false,
+                    "isInverted": false
+                },
                 "cancel": {
                     "name": "cancel",
                     "type": "uiButton",
                     "displayString": "Cancel",
-                    "position": 5,
+                    "position": 6,
                     "hidden": "$tag.app().hide_cancel_button:boolean:true",
                     "colour": "red",
                     "currentValue": "$cmds.app().cancel",
