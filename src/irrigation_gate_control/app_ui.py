@@ -15,6 +15,18 @@ _HIDE_CANCEL = "$tag.app().hide_cancel_button:boolean:true"
 _HIDE_TIME = "$tag.app().hide_time_remaining:boolean:true"
 
 
+class SecondsTimestamp(ui.Timestamp):
+    """Timestamp that counts down in seconds ("in 1m 23s") rather than the
+    default minute precision ("in a few seconds"). pydoover's Timestamp
+    doesn't expose these fields yet, so add them to the schema here."""
+
+    def to_dict(self):
+        result = super().to_dict()
+        result["precision"] = "second"
+        result["absoluteFormat"] = "HH:mm:ss"
+        return result
+
+
 class IrrigationGateControlUI(ui.UI, display_name=_APP_DISPLAY_NAME):
     # Estimated position (no sensor) — integrated from movement time vs the
     # configured open/close durations. Always visible.
@@ -34,11 +46,9 @@ class IrrigationGateControlUI(ui.UI, display_name=_APP_DISPLAY_NAME):
         position=1,
     )
     # Above the buttons; only visible while the gate is actually moving.
-    time_remaining = ui.NumericVariable(
+    time_remaining = SecondsTimestamp(
         "Time Remaining",
-        value=IrrigationGateControlTags.time_remaining,
-        units="s",
-        precision=0,
+        value=IrrigationGateControlTags.finishes_at,
         icon="clock",
         position=2,
         hidden=_HIDE_TIME,

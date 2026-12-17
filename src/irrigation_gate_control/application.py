@@ -121,10 +121,20 @@ class IrrigationGateControlApplication(Application):
                 self._movement_phase = s
                 self._move_start_time = time.monotonic()
                 self._move_start_percent = self.percent_open
-                self._movement_end = self._move_start_time + durations[s]
+                self._movement_end = self._move_start_time + self._movement_duration(
+                    s, durations[s]
+                )
         else:
             self._movement_phase = None
             self._movement_end = None
+
+    def _movement_duration(self, s: str, full_travel: float) -> float:
+        """Expected seconds for this movement: the full timeout, or the
+        proportional part of it when heading for a slider target."""
+        if self.target_percent is None or not full_travel:
+            return full_travel
+        distance = abs(self.target_percent - self._move_start_percent) / 100
+        return min(full_travel, distance * full_travel)
 
     def _target_reached(self, s: str) -> bool:
         if self.target_percent is None or s not in MOVING_STATES:
@@ -175,10 +185,14 @@ class IrrigationGateControlApplication(Application):
         await self.tags.hide_time_remaining.set(not moving)
 
         if moving and self._movement_end is not None:
-            remaining = max(0, round(self._movement_end - time.monotonic()))
-            await self.tags.time_remaining.set(remaining)
+            # Convert the monotonic end time to wall-clock ms for the UI. Rounded
+            # to the second so the tag doesn't change every loop from jitter.
+            remaining = max(0.0, self._movement_end - time.monotonic())
+            finishes_at = round(time.time() + remaining) * 1000
+            if self.tags.finishes_at.value != finishes_at:
+                await self.tags.finishes_at.set(finishes_at)
         else:
-            await self.tags.time_remaining.set(None)
+            await self.tags.finishes_at.set(None)
 
     async def set_remote_request(self, value: str):
         await self.set_tag(

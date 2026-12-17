@@ -181,16 +181,16 @@
                 },
                 "time_remaining": {
                     "name": "time_remaining",
-                    "type": "uiVariable",
+                    "type": "uiTimestamp",
                     "displayString": "Time Remaining",
                     "showActivity": true,
                     "position": 2,
                     "hidden": "$tag.app().hide_time_remaining:boolean:true",
-                    "units": "s",
                     "icon": "clock",
-                    "varType": "float",
-                    "currentValue": "$tag.app().time_remaining:number:null",
-                    "decPrecision": 0
+                    "varType": "timestamp",
+                    "currentValue": "$tag.app().finishes_at:number:null",
+                    "precision": "second",
+                    "absoluteFormat": "HH:mm:ss"
                 },
                 "open_now": {
                     "name": "open_now",

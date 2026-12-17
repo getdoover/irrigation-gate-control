@@ -6,8 +6,9 @@ class IrrigationGateControlTags(Tags):
 
     # App tile heading — updated each loop to show the current state.
     app_display_name = Tag("string", default="Irrigation Gate Control")
-    # Seconds remaining in the current open/close movement (None when idle).
-    time_remaining = Tag("number", default=None)
+    # When the current open/close movement will finish, in ms since epoch
+    # (None when idle). Shown as a live countdown in the UI.
+    finishes_at = Tag("number", default=None)
     # Estimated gate position 0-100% (no sensor; integrated from movement time).
     # Persisted so the estimate survives restarts.
     percent_open = Tag("number", default=0)
